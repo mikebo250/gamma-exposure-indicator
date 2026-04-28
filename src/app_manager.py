@@ -5,7 +5,7 @@ from src.analytics.gamma_exposure import calculate_gex_per_strikes
 from src.downloader.cboe_downloader import CBOEDownloader
 from src.parsers.cboe_parser import parse_cboe_csv
 from src.vizualization.gex_charts import process_metrics
-from src.settings import REPORTS_DIR, TEMP_DIR
+from src.settings import TEMP_DIR
 from src.utils import extract_date
 
 logger = logging.getLogger(__name__)
@@ -209,6 +209,6 @@ class GEXIndicatorManager:
         visualization_mode = "total"
         if self.split_visualization:
             visualization_mode = "split"
-        final_gex_metrics = process_metrics(gex_metrics_per_asset, REPORTS_DIR, visualization_mode, telegram_chat_id)
+        final_gex_metrics = process_metrics(gex_metrics_per_asset, visualization_mode)
         self.generate_pine_script(final_gex_metrics)
         return final_gex_metrics

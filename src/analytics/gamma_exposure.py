@@ -18,7 +18,7 @@ def calculate_gex_per_strikes(processed_file_path: str) -> dict:
             }
         }
     """
-    asset_name, _ = os.path.splitext(processed_file_path.split("/")[-1])
+    asset_name, _ = os.path.splitext(os.path.basename(processed_file_path))
 
     with open(processed_file_path, "r") as f:
         processed_data = json.loads(f.read())

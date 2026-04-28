@@ -81,7 +81,7 @@ def calculate_gamma_flip(
     parsed_date = dateparser.parse(today_date_str)
     today_date = datetime(year=parsed_date.year, month=parsed_date.month, day=parsed_date.day)
 
-    df["Expiration Date"] = pd.to_datetime(df["Expiration Date"])
+    df["Expiration Date"] = pd.to_datetime(df["Expiration Date"], format="mixed", dayfirst=False)
     if parse_only_zero_dte:
         df = df[df["Expiration Date"].dt.date == today_date.date()]
 

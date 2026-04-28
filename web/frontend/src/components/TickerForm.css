@@ -1,0 +1,83 @@
+.ticker-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ticker-input {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 10px 12px;
+  font-size: 15px;
+  font-weight: 600;
+  width: 100%;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.ticker-input:focus {
+  border-color: var(--blue);
+}
+.ticker-input::placeholder {
+  color: var(--dim);
+  font-weight: 400;
+}
+
+.form-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.form-label {
+  font-size: 11px;
+  color: var(--dim);
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+.form-select {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 7px 10px;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.form-select:focus {
+  border-color: var(--blue);
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text);
+}
+.checkbox-row input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+
+.analyze-btn {
+  background: var(--blue);
+  color: #fff;
+  border-radius: 8px;
+  padding: 11px;
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 4px;
+  transition: background 0.15s, opacity 0.15s;
+}
+.analyze-btn:hover:not(:disabled) {
+  background: var(--blue-h);
+}
+.analyze-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
