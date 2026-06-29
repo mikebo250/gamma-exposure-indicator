@@ -32,6 +32,7 @@ async function fetchPresets() {
 
 export default function App() {
   const [presets, setPresets] = useState([])
+  const [editMode, setEditMode] = useState(false)
   const [ticker, setTicker] = useState('')
   const [options, setOptions] = useState({
     expiration_type: 'all',
@@ -49,7 +50,16 @@ export default function App() {
   useEffect(() => {
     fetchPresets()
       .then(d => setPresets(d.presets || []))
-      .catch(() => setPresets([]))   // presets are optional — silently fall back to empty
+      .catch(() => setPresets([]))
+  }, [])
+
+  const savePresets = useCallback(async (newList) => {
+    setPresets(newList)
+    await fetch(`${API}/api/presets`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ presets: newList }),
+    }).catch(() => {})
   }, [])
 
   // Poll while a job is in flight
@@ -103,8 +113,19 @@ export default function App() {
       <div className="app-body">
         <aside className="sidebar">
           <section className="sidebar-section">
-            <div className="section-label">QUICK ADD</div>
-            <PresetChips presets={presets} onSelect={setTicker} />
+            <div className="section-label-row">
+              <div className="section-label">QUICK ADD</div>
+              <button className="edit-toggle" onClick={() => setEditMode(m => !m)}>
+                {editMode ? 'Done' : 'Edit'}
+              </button>
+            </div>
+            <PresetChips
+              presets={presets}
+              editMode={editMode}
+              onSelect={setTicker}
+              onRemove={t => savePresets(presets.filter(p => p !== t))}
+              onAdd={t => savePresets([...presets, t])}
+            />
           </section>
 
           <section className="sidebar-section">

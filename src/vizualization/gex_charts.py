@@ -34,28 +34,46 @@ def process_metrics(total_gex_per_asset: dict, mode: str = "total") -> dict:
 
         bar_width = min(np.diff(strikes)) * 0.6 if len(strikes) > 1 else 1
 
-        # Window ±30 strikes around last price
-        last_idx = min(range(len(strikes)), key=lambda i: abs(strikes[i] - last_price))
-        min_idx = max(0, last_idx - 30)
-        max_idx = min(len(strikes) - 1, last_idx + 30)
-        strikes_focus = strikes[min_idx : max_idx + 1]
+        # Window ±15% of spot price — consistent across all tickers regardless of strike spacing
+        lo = last_price * 0.85
+        hi = last_price * 1.15
+        focus_idx = [i for i, s in enumerate(strikes) if lo <= s <= hi]
+        if len(focus_idx) < 2:  # fallback for very illiquid tickers
+            focus_idx = list(range(len(strikes)))
+        strikes_focus = [strikes[i] for i in focus_idx]
 
         if mode == "total":
-            values_focus = values[min_idx : max_idx + 1]
+            values_focus = [values[i] for i in focus_idx]
         else:
-            calls_focus = calls[min_idx : max_idx + 1]
-            puts_focus = puts[min_idx : max_idx + 1]
+            calls_focus = [calls[i] for i in focus_idx]
+            puts_focus = [puts[i] for i in focus_idx]
             values_focus = [c + p for c, p in zip(calls_focus, puts_focus)]
 
-        # --- Key level metrics ---
-        call_wall_strike = None
-        put_wall_strike = None
-
-        if mode == "total":
+        # --- Key level metrics (always computed, regardless of visualization mode) ---
+        # GEX-weighted centroid of the top-5 positive strikes — more stable than single peak
+        pos_pairs = sorted([(s, v) for s, v in zip(strikes_focus, values_focus) if v > 0],
+                           key=lambda x: x[1], reverse=True)[:5]
+        if pos_pairs:
+            total_w = sum(v for _, v in pos_pairs)
+            call_wall_strike = sum(s * v for s, v in pos_pairs) / total_w
+        elif values_focus:
             call_wall_strike = strikes_focus[values_focus.index(max(values_focus))]
+        else:
+            call_wall_strike = None
+
+        # GEX-weighted centroid of the top-5 most-negative strikes
+        neg_pairs = sorted([(s, v) for s, v in zip(strikes_focus, values_focus) if v < 0],
+                           key=lambda x: x[1])[:5]
+        if neg_pairs:
+            total_w = sum(abs(v) for _, v in neg_pairs)
+            put_wall_strike = sum(s * abs(v) for s, v in neg_pairs) / total_w
+        elif values_focus:
             put_wall_strike = strikes_focus[values_focus.index(min(values_focus))]
-            gex_metrics[asset]["call_wall_strike"] = call_wall_strike
-            gex_metrics[asset]["put_wall_strike"] = put_wall_strike
+        else:
+            put_wall_strike = None
+
+        gex_metrics[asset]["call_wall_strike"] = call_wall_strike
+        gex_metrics[asset]["put_wall_strike"] = put_wall_strike
 
         if flip_point:
             flip_point = float(flip_point)

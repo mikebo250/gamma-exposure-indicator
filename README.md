@@ -15,53 +15,24 @@
 
 ---
 
-## Web App (Recommended)
-
-### Local Development
-
-**One-click start (Windows):**
-```
-Double-click  run_web.bat
-```
-
-This opens two windows automatically (API server + frontend) and launches your browser at `http://localhost:5173`.
-
-**Manual start (two terminals):**
-
-Terminal 1 — API server:
-```bash
-conda activate finance
-uvicorn web.api:app --host 127.0.0.1 --port 8001 --reload
-```
-
-Terminal 2 — Frontend:
-```bash
-cd web/frontend
-npm run dev
-# Opens at http://localhost:5173
-```
-
-### What You Can Do in the Web App
-
-- Select any ticker from the preset chips or type your own
-- Configure expiration type, flip point calculation, and split visualization
-- Interactive chart with hover tooltips, zoom, and pan
-- Key level cards: Call Wall, Put Wall, Gamma Flip Point, Top Calls, Top Puts
-- Copy-ready Pine Script for TradingView overlay
-
-### Production Deployment (Linux Server)
-
-See [Phase 4 Deployment Guide](#deployment) at the bottom of this file.
-
----
-
 ## Installation
 
 ### Prerequisites
-- [Anaconda](https://www.anaconda.com/) or Miniconda
-- [Node.js](https://nodejs.org/) v18+ (for the web frontend)
 
-### Setup
+| | Windows | macOS |
+|---|---|---|
+| Python 3.11 | [Anaconda](https://www.anaconda.com/) or [Miniconda](https://docs.conda.io/en/latest/miniconda.html) | Homebrew (`brew install python@3.11`) |
+| Node.js 18+ | [nodejs.org](https://nodejs.org/) | Homebrew (`brew install node`) |
+
+**Install Homebrew on macOS** (if not already installed):
+```bash
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+```
+Then add it to your PATH (follow the instructions printed at the end of the install).
+
+---
+
+### Setup — Windows
 
 1. Clone the repository:
 ```bash
@@ -80,7 +51,7 @@ conda activate finance
 pip install -r requirements.txt
 ```
 
-4. Install Playwright browsers:
+4. Install Playwright browser:
 ```bash
 playwright install chromium
 ```
@@ -94,8 +65,107 @@ cd ../..
 
 6. (Optional) Copy environment file:
 ```bash
+copy src\env.sample src\.env
+```
+
+---
+
+### Setup — macOS
+
+1. Clone the repository:
+```bash
+git clone https://github.com/YOUR_USERNAME/gamma-exposure-indicator.git
+cd gamma-exposure-indicator
+```
+
+2. Create and activate a virtual environment:
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+```
+
+> You need to run `source .venv/bin/activate` every time you open a new terminal before running the app.
+
+3. Install Python dependencies:
+```bash
+pip install -r requirements.txt
+```
+
+4. Install Playwright browser:
+```bash
+playwright install chromium
+```
+
+5. Install frontend dependencies:
+```bash
+cd web/frontend && npm install && cd ../..
+```
+
+6. Make the launch script executable (one time only):
+```bash
+chmod +x run_web.sh
+```
+
+7. (Optional) Copy environment file:
+```bash
 cp src/env.sample src/.env
 ```
+
+---
+
+## Web App (Recommended)
+
+### Starting the App
+
+**Windows — one-click:**
+```
+Double-click  run_web.bat
+```
+
+**macOS — one-click:**
+```bash
+./run_web.sh
+```
+
+Both scripts start the API server and frontend automatically and open your browser at `http://localhost:5173`. Press **Ctrl+C** to stop both servers.
+
+---
+
+### Manual Start (any platform)
+
+Terminal 1 — API server:
+
+```bash
+# Windows
+conda activate finance
+uvicorn web.api:app --host 127.0.0.1 --port 8001 --reload
+
+# macOS
+source .venv/bin/activate
+uvicorn web.api:app --host 127.0.0.1 --port 8001 --reload
+```
+
+Terminal 2 — Frontend:
+```bash
+cd web/frontend
+npm run dev
+# Opens at http://localhost:5173
+```
+
+---
+
+### What You Can Do in the Web App
+
+- Select any ticker from the preset chips or type your own
+- Edit the **QUICK ADD** preset list — add or remove tickers, changes are saved automatically
+- Configure expiration type, flip point calculation, and split visualization
+- Interactive chart with hover tooltips, zoom, and pan
+- Key level cards: Call Wall, Put Wall, Gamma Flip Point, Top Calls, Top Puts
+- Copy-ready Pine Script for TradingView overlay
+
+### Production Deployment (Linux Server)
+
+See [Deployment](#deployment) at the bottom of this file.
 
 ---
 
@@ -103,7 +173,7 @@ cp src/env.sample src/.env
 
 ```bash
 python gui.py
-# or double-click run_gui.bat
+# Windows: double-click run_gui.bat
 ```
 
 The GUI opens the interactive Plotly chart in your default browser after each analysis.
@@ -236,8 +306,8 @@ sudo certbot --nginx -d yourdomain.com -d www.yourdomain.com
 ## Notes
 
 - CBOE downloads use Playwright with stealth settings to avoid bot detection
-- Analysis takes 15–30 seconds per ticker (Playwright + GEX calculation)
-- The web app uses a subprocess-based worker to avoid asyncio conflicts on Windows
+- Analysis typically takes 5–15 seconds per ticker (optimized Playwright waits + vectorized GEX calculation)
+- The web app uses a subprocess-based worker to avoid asyncio/Playwright conflicts
 - Designed to be modular — adding new data sources or analytics is straightforward
 
 ---
@@ -257,3 +327,9 @@ Market Makers are short options → they amplify market movements.
 - Price falls → MM sells the underlying
 
 The **Gamma Flip Point** is where the market transitions between these two regimes.
+
+---
+
+## Credits
+
+This project is based on the original work by [VandersonTorres](https://github.com/VandersonTorres/gamma-exposure-indicator). Extended with a web interface, macOS support, speed optimisations, and improved GEX calculations.

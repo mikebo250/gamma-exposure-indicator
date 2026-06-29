@@ -7,6 +7,8 @@ import pandas as pd
 from datetime import datetime, date
 from decimal import Decimal
 
+from scipy.stats import norm
+
 from src.settings import PROCESSED_DIR, TEMP_DIR
 from src.utils import calcGammaEx, isThirdFriday
 
@@ -41,10 +43,10 @@ def calculate_gamma_exposure(gamma_value: float, open_interest: float, option_ty
     Returns:
         float: GEX Result
     """
-    if option_type.lower() == "call":
-        multiplier = 100
-    elif option_type.lower() == "put":
+    if option_type.lower() == "put":
         multiplier = -100
+    else:
+        multiplier = 100
     gex_value = gamma_value * open_interest * multiplier * last_price
     return gex_value
 
@@ -73,7 +75,11 @@ def calculate_gamma_flip(
     """
     fromStrike = 0.8 * last_price
     toStrike = 1.2 * last_price
-    levels = np.linspace(fromStrike, toStrike, 60)
+    # Use actual strike prices within ±20% as scan levels — more precise than linspace
+    all_strikes = np.sort(df["Strike"].dropna().unique().astype(float))
+    levels = all_strikes[(all_strikes >= fromStrike) & (all_strikes <= toStrike)]
+    if len(levels) < 2:
+        levels = np.linspace(fromStrike, toStrike, 60)  # fallback for illiquid tickers
 
     # Get Today's Date
     date_line = _metadata[2]
@@ -88,56 +94,57 @@ def calculate_gamma_flip(
     df["IsThirdFriday"] = [isThirdFriday(x) for x in df["Expiration Date"]]
     df["daysTillExp"] = [
         (
-            1 / 262
+            1 / 252
             if (np.busday_count(today_date.date(), x.date())) == 0
-            else np.busday_count(today_date.date(), x.date()) / 262
+            else np.busday_count(today_date.date(), x.date()) / 252
         )
         for x in df["Expiration Date"]
     ]
 
-    nextExpiry = df["Expiration Date"].min()
-    thirdFridays = df.loc[df["IsThirdFriday"]]
-    nextMonthlyExp = thirdFridays["Expiration Date"].min()
-
-    total_gamma = []
-    total_gex_next = []
-    total_gex_fri = []
-
-    # For each spot level, calc gamma exposure at that point
     logger.info("Calculating Gamma Flip...")
-    for level in levels:
-        df["callGammaEx"] = df.apply(
-            lambda row: calcGammaEx(
-                level, row["Strike"], row["IV"], row["daysTillExp"], 0, 0, "call", row["Open Interest"]
-            ),
-            axis=1,
-        )
 
-        df["putGammaEx"] = df.apply(
-            lambda row: calcGammaEx(
-                level, row["Strike"], row["IV.1"], row["daysTillExp"], 0, 0, "put", row["Open Interest.1"]
-            ),
-            axis=1,
-        )
-        total_gamma.append(df["callGammaEx"].sum() - df["putGammaEx"].sum())
-        exNxt = df.loc[df["Expiration Date"] != nextExpiry]
-        total_gex_next.append(exNxt["callGammaEx"].sum() - exNxt["putGammaEx"].sum())
+    # Vectorized GEX over all 60 spot levels at once — replaces the per-level df.apply loop
+    S = levels[:, np.newaxis]                              # (60, 1)
+    K = df["Strike"].values.astype(float)                  # (N,)
+    T = df["daysTillExp"].values.astype(float)             # (N,)
+    call_vol = df["IV"].values.astype(float)               # (N,)
+    put_vol  = df["IV.1"].values.astype(float)             # (N,)
+    call_OI  = df["Open Interest"].values.astype(float)    # (N,)
+    put_OI   = df["Open Interest.1"].values.astype(float)  # (N,)
 
-        exFri = df.loc[df["Expiration Date"] != nextMonthlyExp]
-        total_gex_fri.append(exFri["callGammaEx"].sum() - exFri["putGammaEx"].sum())
+    call_valid = (T > 0) & (call_vol > 0)                          # (N,)
+    put_valid  = (T > 0) & (put_vol  > 0)                          # (N,)
+    sqrtT          = np.sqrt(np.where(T > 0,        T,        1.0))  # safe sqrt
+    safe_call_vol  = np.where(call_vol > 0, call_vol, 1.0)           # avoid /0
+    safe_put_vol   = np.where(put_vol  > 0, put_vol,  1.0)           # avoid /0
 
-    total_gamma = np.array(total_gamma) / 10**9
-    total_gex_next = np.array(total_gex_next) / 10**9
-    total_gex_fri = np.array(total_gex_fri) / 10**9
+    # d1 for calls and puts — shape (60, N) via broadcasting
+    call_denom = safe_call_vol * sqrtT
+    put_denom  = safe_put_vol  * sqrtT
+    call_dp = np.where(call_valid, (np.log(S / K) + 0.5 * call_vol**2 * T) / call_denom, 0.0)
+    put_dp  = np.where(put_valid,  (np.log(S / K) + 0.5 * put_vol**2  * T) / put_denom,  0.0)
+    put_dm  = put_dp - put_vol * sqrtT
+
+    # GEX per option per level; 100 * 0.01 simplifies to 1
+    # call: OI * S * pdf(d1) / (vol * sqrtT)
+    # put:  OI * K * pdf(d2) / (vol * sqrtT)
+    call_gex = np.where(call_valid, call_OI * S * norm.pdf(call_dp) / call_denom, 0.0)
+    put_gex  = np.where(put_valid,  put_OI  * K * norm.pdf(put_dm)  / put_denom,  0.0)
+
+    total_gamma = (call_gex - put_gex).sum(axis=1) / 1e9  # (60,)
 
     # Find Gamma Flip Point
     zero_cross_idx = np.where(np.diff(np.sign(total_gamma)))[0]
+    if len(zero_cross_idx) == 0:
+        logger.warning("No gamma flip point found within ±20% of spot price. Skipping.")
+        return None
     neg_gamma = total_gamma[zero_cross_idx]
     pos_gamma = total_gamma[zero_cross_idx + 1]
     neg_strike = levels[zero_cross_idx]
     pos_strike = levels[zero_cross_idx + 1]
     zero_gamma = pos_strike - ((pos_strike - neg_strike) * pos_gamma / (pos_gamma - neg_gamma))
-    zero_gamma = zero_gamma[0]
+    # Pick the crossing closest to current spot price (not just the first/leftmost)
+    zero_gamma = zero_gamma[np.argmin(np.abs(zero_gamma - last_price))]
     flip_point = round(float(zero_gamma) / 5) * 5
     logger.info(f"Calculated flip point {flip_point}")
 
@@ -177,9 +184,6 @@ def generate_leads(
     last_price = float(Decimal(last_price.replace(",", "")))
     processed_strikes = {}
     for idx, row in df.iterrows():
-        if idx < 3:  # Skip initial 3 lines
-            continue
-
         expiration_date = row["Expiration Date"]
         if parse_only_zero_dte:
             parsed_expiration = datetime.strptime(expiration_date, "%a %b %d %Y").date()

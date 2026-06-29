@@ -4,6 +4,12 @@
   gap: 6px;
 }
 
+/* chip wrapper handles positioning of the ✕ badge */
+.chip-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
 .chip {
   background: var(--card);
   color: var(--text);
@@ -14,8 +20,82 @@
   font-weight: 600;
   transition: background 0.15s, border-color 0.15s;
 }
-.chip:hover {
+
+.chip-wrap:not(.editing) .chip:hover {
   background: var(--card2);
   border-color: var(--blue);
   color: var(--blue-h);
+  cursor: pointer;
+}
+
+.chip-wrap.editing .chip {
+  padding-right: 22px;
+  opacity: 0.8;
+  cursor: default;
+}
+
+.chip-remove {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--red);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  line-height: 1;
+  transition: background 0.15s;
+}
+.chip-remove:hover {
+  background: #ef4444;
+}
+
+/* add-ticker row shown in edit mode */
+.chip-add-row {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.chip-input {
+  flex: 1;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.chip-input:focus {
+  border-color: var(--blue);
+}
+.chip-input::placeholder {
+  color: var(--dim);
+  font-weight: 400;
+}
+
+.chip-add-btn {
+  background: var(--blue);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.chip-add-btn:hover {
+  background: var(--blue-h);
 }

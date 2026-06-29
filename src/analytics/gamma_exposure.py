@@ -40,32 +40,3 @@ def calculate_gex_per_strikes(processed_file_path: str) -> dict:
 
     logger.info(f"Calculated GEX metrics for '{asset_name}'.")
     return total_gex_per_strike
-
-
-# TODO: IMPLEMENTS THIS FUNCTION
-# def calculate_gamma_flips(total_gex_per_strike: dict) -> dict:
-#     """
-#     Calculate all Gamma Flip Points based on aggregated Gamma Exposure.
-
-#     Args:
-#         total_gex_per_strike (dict): JSON structure with processed strikes
-#     Returns:
-#         dict: {
-#             "gamma_flips": [float, ...],
-#             "historical_exposure_values": [float, ...],
-#         }
-#     """
-#     gex_by_strike = [(strike, gex) for strike, gex in total_gex_per_strike.items()]
-
-#     gamma_flips = []
-#     historical_exposure_values = []
-#     for i in range(1, len(gex_by_strike)):
-#         _, prev_gex = gex_by_strike[i - 1]
-#         curr_strike, curr_gex = gex_by_strike[i]
-
-#         result = prev_gex + curr_gex
-#         historical_exposure_values.append((float(curr_strike), result))
-#         if (prev_gex <= 0 and result > 0) or (prev_gex >= 0 and result < 0):
-#             gamma_flips.append(float(curr_strike))
-
-#     return {"gamma_flips": gamma_flips, "historical_exposure_values": historical_exposure_values}

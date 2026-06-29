@@ -45,7 +45,7 @@ class CBOEDownloader(BaseDownloader):
             option_selector=f"div.ReactSelect__option:has-text('{_type}')",
         )
         self.logger.info(f"Expiration type '{_type}' successfully selected.")
-        self._sleep_between_actions()
+        page.wait_for_selector(".ReactSelect__menu", state="hidden", timeout=5000)
 
         # Sets expiration Month
         self.select_options_from_dropdown(
@@ -56,7 +56,7 @@ class CBOEDownloader(BaseDownloader):
             option_selector=f"div.ReactSelect__option:has-text('{_month}')",
         )
         self.logger.info(f"Expiration month '{_month}' successfully selected.")
-        self._sleep_between_actions()
+        page.wait_for_selector(".ReactSelect__menu", state="hidden", timeout=5000)
 
         # Sets Options Range
         self.select_options_from_dropdown(
@@ -67,11 +67,14 @@ class CBOEDownloader(BaseDownloader):
             option_selector="div.ReactSelect__option:has-text('all')",
         )
         self.logger.info("Options Range 'all' successfully selected.")
-        self._sleep_between_actions()
+        page.wait_for_selector(".ReactSelect__menu", state="hidden", timeout=5000)
 
         set_params = page.locator("//button[contains(., 'View Chain')]")
-        set_params.click(no_wait_after=True)
-        self._sleep_between_actions()
+        set_params.click()
+        try:
+            page.wait_for_load_state("networkidle", timeout=15000)
+        except Exception:
+            pass
 
     def get_csv_and_last_price(
         self, url: str, expiration_type: str, expiration_month: str, headless: bool = True
@@ -94,7 +97,10 @@ class CBOEDownloader(BaseDownloader):
         """
         with self.start_navigation(url=url, headless=headless) as page:
             self.resolve_cookies_popup(page=page, resolve_cookies_selector="#onetrust-accept-btn-handler")
-            self._sleep_between_actions(seconds=3)
+            try:
+                page.wait_for_load_state("networkidle", timeout=10000)
+            except Exception:
+                pass
             last_price = page.query_selector(
                 "//div[contains(., 'Last:')]/div[contains(@class, 'Box-cui_') and contains(@class, 'Text-cui__')]"
             ).text_content()

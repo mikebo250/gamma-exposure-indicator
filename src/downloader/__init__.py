@@ -29,13 +29,11 @@ class BaseDownloader:
 
     def resolve_cookies_popup(self, page: Page, resolve_cookies_selector: str) -> None:
         try:
-            page.locator(resolve_cookies_selector)
             page.click(resolve_cookies_selector, timeout=8000)
+            page.wait_for_selector(resolve_cookies_selector, state="hidden", timeout=5000)
             self.logger.info(f"Cookies resolved for {page.url}.")
         except Exception:
             self.logger.warning(f"No cookies found for {page.url}. Continuing...")
-
-        self._sleep_between_actions()
 
     def start_navigation(self, url: str, headless: bool = True) -> object:
         class PageContext:

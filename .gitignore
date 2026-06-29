@@ -12,6 +12,7 @@ env/*.env
 .cache
 .~lock*
 *html
+!web/frontend/index.html
 .vscode
 *.log
 .python-version
